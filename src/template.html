@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Genie Lamp — December 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400&family=Inter:wght@400&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#161616; }
+  /* 넓은 화면은 1728×1117 시안 단위를 창에 맞춰 확대·축소하고, 좁은 화면(body.compact)은 실제 픽셀로 배치합니다. */
+  #stage { position:absolute; left:0; top:0; transform-origin:0 0; user-select:none; -webkit-user-select:none;
+           -webkit-touch-callout:none; touch-action:none; cursor:grab; overflow:hidden; }
+  #stage.dragging { cursor:grabbing; }
+  #stage.hovering { cursor:pointer; }
+  #stage canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
+
+  /* 배경: 그라데이션 + 원(Ellipse 2310) + 반짝이 */
+  .bg { position:absolute; inset:0; pointer-events:none;
+        background:linear-gradient(rgba(134,119,168,.9), rgba(105,14,45,.9) 45.19%, rgba(2,0,14,.9)) #161616; }
+  .moon { position:absolute; left:50%; top:50%; width:calc(var(--d) * 1.06545); height:calc(var(--d) * 1.06545);
+          max-width:none; transform:translate(-50%, -50%); pointer-events:none; }
+  .glitter { position:absolute; left:0; top:0; width:100%; height:91.8%; object-fit:cover; opacity:.5; pointer-events:none;
+             -webkit-mask-image:linear-gradient(#000, transparent); mask-image:linear-gradient(#000, transparent); }
+
+  /* 상단 status bar */
+  .ui { position:absolute; pointer-events:none; white-space:nowrap; color:rgba(255,255,255,.7); font:400 20px/28px Inter, 'Pretendard Variable', sans-serif; }
+  .title { left:33px; top:24px; }
+  .date { left:0; width:100%; text-align:center; top:24px; }
+  .time { right:35px; top:24px; }
+
+  svg.ui { top:calc(50% - 33.5px); fill:none; stroke:#fff; stroke-width:1.5; }
+  svg.prev { left:86px; }
+  svg.next { right:85px; }
+  .month { top:calc(50% + 27.5px); width:60px; font:400 28px/36px Cormorant, serif; text-align:center; }
+  .month.prev { left:69px; }
+  .month.next { right:69px; }
+  /* 날짜 숫자: title1 (Cormorant 28/36, -0.5%). 1이 I처럼 보이지 않게 라이닝 숫자를 씁니다. */
+  .day { left:0; top:0; width:48px; text-align:center; color:#fff; font:400 28px/36px Cormorant, serif;
+         letter-spacing:-.005em; transform-origin:50% 0; font-variant-numeric:lining-nums; }
+  .day.lit { color:#ffe9ad; text-shadow:0 0 6px rgba(255,226,150,.95), 0 0 16px rgba(255,210,120,.8); }
+
+  /* 대화 화면 (Figma 02, 29:275). 반짝이가 원 아래에 깔립니다. */
+  #lamp { position:absolute; z-index:1; left:50%; bottom:24px; width:205px; height:54px; border-radius:27px; transform:translateX(-50%);
+          background:rgba(255,255,255,.7); }
+  #lamp i { position:absolute; left:5px; top:5px; width:100px; height:44px; border-radius:22px; transform:translateX(95px);
+            background:linear-gradient(#a48db2, #bf76af 50%, #c9d6e4); transition:transform .35s cubic-bezier(.4,0,.2,1); }
+  #lamp.on i { transform:none; }
+  #lamp button { position:absolute; top:0; width:100px; height:54px; padding:0; border:0; border-radius:27px; background:none; cursor:pointer;
+                 color:#161616; font:400 16px/24px Inter, 'Pretendard Variable', sans-serif; transition:color .35s ease; }
+  #lamp button[data-on="1"] { left:5px; }
+  #lamp button[data-on="0"] { left:100px; }
+  #lamp button[aria-pressed="true"] { color:rgba(255,255,255,.95); text-shadow:0 0 6px rgba(0,0,0,.35); }
+  #lamp button:focus-visible { outline:2px solid #161616; outline-offset:-4px; }
+  .compact #lamp { bottom:max(16px, env(safe-area-inset-bottom)); }
+  .short #lamp { bottom:8px; transform:translateX(-50%) scale(.8); transform-origin:50% 100%; }
+  #chat { position:absolute; inset:0; z-index:2; overflow:hidden; cursor:default; background:#161616;
+          opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
+  #chat.open { opacity:1; visibility:visible; transition:opacity .6s ease; }
+  #chat .home { pointer-events:auto; cursor:pointer; border:0; padding:0; background:none; }
+  h1, #cue { position:absolute; left:16px; right:16px; margin:0; text-align:center; color:rgba(255,255,255,.9);
+             font:300 44px/56px Cormorant, serif; letter-spacing:-.66px; }
+  h1 { bottom:calc(50% - 14.5px); }
+  form { position:absolute; left:50%; top:calc(50% + 44.5px); width:min(704px, 100% - 32px); height:54px; margin:0;
+         transform:translateX(-50%); border-radius:27px; background:#161616; box-shadow:2px 2px 30px rgba(201,214,228,.3); }
+  input { position:absolute; left:40px; top:15px; width:calc(100% - 164px); height:24px; padding:0; border:0; outline:0;
+          background:none; color:#fff; font:400 16px/24px Inter, 'Pretendard Variable', sans-serif; user-select:text; -webkit-user-select:text; }
+  input::placeholder { color:rgba(255,255,255,.7); }
+  form button { position:absolute; right:5px; top:5px; width:100px; height:44px; border:0; border-radius:22px; cursor:pointer;
+                color:rgba(255,255,255,.7); font:400 16px/24px Inter, 'Pretendard Variable', sans-serif; background:linear-gradient(#a48db2, #bf76af 50%, #c9d6e4); }
+
+  /* 호흡 화면 (Figma 03, 29:760) */
+  h1, form { transition:opacity .6s ease, visibility 0s; }
+  #chat.breathing h1, #chat.breathing form { opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
+  #breathe { position:absolute; inset:0; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .6s ease, visibility 0s .6s; }
+  #chat.breathing #breathe { opacity:1; visibility:visible; transition:opacity .8s ease .4s; }
+  #cue { bottom:calc(50% + 41.5px); transition:opacity .6s ease; }
+  #graph { position:absolute; left:50%; top:calc(50% + 41.5px); transform:translateX(-50%); overflow:visible; }
+  #graph .star, #noteGraph .star { opacity:0; transition:transform 1.1s cubic-bezier(.2,.7,.2,1), opacity .8s ease; }
+  /* 별 옆의 센서값: 위는 습도, 아래는 온도 */
+  .star text { font:400 13px/1 Inter, 'Pretendard Variable', sans-serif; fill:rgba(255,255,255,.85); font-variant-numeric:tabular-nums; }
+  .star tspan.temp { fill:rgba(255,255,255,.45); }
+  .star .mark { transition:transform 1.1s cubic-bezier(.2,.7,.2,1); }
+  svg.narrow .star:not(.key) text { display:none; }              /* 좁은 화면은 4곳만 */
+  #noteGraph .star:not(.key) text { display:none; }              /* 작게 옮긴 그래프도 4곳만 */
+  #noteGraph svg:not(.narrow) .star text { font-size:20px; }
+  /* 자리가 좁은 곳은 옆 대신 위에 */
+  svg.narrow .star text, #noteGraph .star text { text-anchor:middle; transform:translate(-9px, -32px); }
+  #noteGraph svg:not(.narrow) .star text { transform:translate(-9px, -42px); }
+  #sensor { position:absolute; left:50%; bottom:24px; transform:translateX(-50%); white-space:nowrap; border:0; padding:8px;
+            background:none; cursor:pointer; pointer-events:auto; color:rgba(255,255,255,.45); font:400 14px/20px Inter, 'Pretendard Variable', sans-serif; }
+  #sensor[hidden] { display:none; }
+
+  /* 노트 화면 (Figma 15, 29:1668). 처음엔 시안 그대로, 잠시 뒤 노트 내용이 펼쳐집니다. */
+  #chat.note h1, #chat.note form { opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
+  #note { position:absolute; left:0; right:0; top:72px; bottom:72px; display:flex; flex-direction:column; align-items:center;
+          justify-content:center; justify-content:safe center; overflow-x:hidden; overflow-y:auto; touch-action:pan-y;
+          scrollbar-width:none; opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
+  #chat.note #note { opacity:1; visibility:visible; transition:opacity 1s ease .4s; }
+  #note > * { flex:none; }
+  #star { position:relative; width:202px; height:227px; transition:width 1.4s cubic-bezier(.4,0,.2,1), height 1.4s cubic-bezier(.4,0,.2,1); }
+  #star img { position:absolute; left:0; top:0; width:100%; height:100%; }
+  #star img.core { left:18.24%; top:16.11%; width:63.59%; height:67.9%; }
+  #noteTitle { margin:1px 0 0; padding:0 16px; text-align:center; color:rgba(255,255,255,.9);
+               font:300 44px/56px Cormorant, serif; letter-spacing:-.66px; transition:margin 1.4s cubic-bezier(.4,0,.2,1); }
+  #note.reveal #star { width:101px; height:113.5px; }
+  #note.reveal #noteTitle { margin-top:13px; }
+  #noteDate { max-height:0; overflow:hidden; opacity:0; color:#c9d6e4; font:400 28px/36px Cormorant, serif; font-variant-numeric:lining-nums;
+              transition:max-height 1.4s cubic-bezier(.4,0,.2,1), margin 1.4s cubic-bezier(.4,0,.2,1), opacity .9s ease; }
+  #note.reveal #noteDate { max-height:36px; margin-top:10px; opacity:1; transition-delay:0s, 0s, .9s; }
+  .part { width:min(800px, 100% - 32px); max-height:0; margin-top:0; overflow:hidden; text-align:center; opacity:0;
+          transition:max-height 1.4s cubic-bezier(.4,0,.2,1), margin 1.4s cubic-bezier(.4,0,.2,1), opacity .9s ease; }
+  #note.reveal .part { max-height:260px; margin-top:40px; opacity:1; transition-delay:0s, 0s, 1.1s; }
+  #note.reveal .part:nth-of-type(2) { transition-delay:0s, 0s, 1.5s; }
+  #note.reveal .part:nth-of-type(3) { transition-delay:0s, 0s, 1.9s; }
+  #again { margin-top:40px; padding:8px 20px; border:1px solid rgba(255,255,255,.25); border-radius:999px; background:none; cursor:pointer;
+           color:rgba(255,255,255,.7); font:400 16px/24px Inter, 'Pretendard Variable', sans-serif; }
+  #again:hover, #again:focus-visible { color:#fff; border-color:rgba(255,255,255,.6); }
+  #again[hidden] { display:none; }
+  .part h2 { margin:0 0 5px; color:rgba(255,255,255,.45); font:400 16px/24px Inter, 'Pretendard Variable', sans-serif; }
+  .part p { margin:0; color:rgba(255,255,255,.9); font:400 28px/36px Cormorant, serif; letter-spacing:-.005em;
+            display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; text-wrap:balance; }
+  .part p.ko { font:400 24px/36px Inter, 'Pretendard Variable', sans-serif; letter-spacing:0; word-break:keep-all; }
+  #noteGraph svg { display:block; width:94%; margin:0 auto; height:auto; overflow:visible; }
+  form button:focus-visible, #sensor:focus-visible, .home:focus-visible { outline:2px solid #c9d6e4; outline-offset:2px; }
+
+  /* 태블릿 세로·모바일 */
+  .compact .ui:not(.day) { font-size:14px; line-height:20px; }
+  .compact .title { left:16px; top:max(16px, env(safe-area-inset-top)); }
+  .compact .date { top:max(16px, env(safe-area-inset-top)); }
+  .compact .time { right:16px; top:max(16px, env(safe-area-inset-top)); }
+  .compact svg.ui { width:14px; height:20px; top:calc(50% - 24px); }
+  .compact svg.prev { left:14px; }
+  .compact svg.next { right:14px; }
+  .compact .month { width:40px; top:calc(50% + 4px); font-size:15px; line-height:18px; }
+  .compact .month.prev { left:1px; }
+  .compact .month.next { right:1px; }
+  .compact h1, .compact #cue, .compact #noteTitle { font-size:clamp(28px, 8vw, 44px); line-height:1.27; }
+  .compact input { left:18px; width:calc(100% - 118px); }
+  .compact input::placeholder { font-size:14px; }
+  .compact form button { width:88px; }
+  .compact #note { top:52px; bottom:16px; }
+  .compact #star { width:140px; height:157px; }
+  .compact #note.reveal #star { width:72px; height:81px; }
+  .compact #note.reveal .part { margin-top:20px; }
+  .compact #noteDate { font-size:21px; line-height:28px; }
+  .compact #note.reveal #noteDate { margin-top:4px; }
+  .compact .part h2 { font-size:14px; line-height:20px; }
+  .compact .part p { font-size:21px; line-height:28px; }
+  .compact .part p.ko { font-size:18px; }
+  .compact #sensor { bottom:max(12px, env(safe-area-inset-bottom)); }
+  .short #cue { bottom:calc(50% + 4px); }
+  .short #graph { top:calc(50% + 4px); }
+  .short #sensor { bottom:4px; }
+  .short #star { width:100px; height:112px; }
+  .short #note.reveal #star { width:40px; height:45px; }
+  .short #note.reveal .part { margin-top:10px; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"></div>
+  <img class="moon" src="__MOON__" alt="">
+  <img class="glitter" src="__GLITTER__" alt="">
+  <span class="ui title">Late night</span>
+  <span class="ui date"></span>
+  <span class="ui time"></span>
+  <svg class="ui prev" width="22" height="32" viewBox="0 0 22 32"><path d="M19 1 3 16l16 15"/></svg>
+  <svg class="ui next" width="22" height="32" viewBox="0 0 22 32"><path d="M3 1l16 15L3 31"/></svg>
+  <span class="ui month prev"></span>
+  <span class="ui month next"></span>
+  <div id="lamp" role="group" aria-label="전등">
+    <i></i>
+    <button type="button" data-on="1" aria-pressed="false">On</button>
+    <button type="button" data-on="0" aria-pressed="true">Off</button>
+  </div>
+  <section id="chat" aria-label="대화">
+    <div class="bg"></div>
+    <img class="glitter" src="__GLITTER__" alt="">
+    <img class="moon" src="__MOON__" alt="">
+    <button type="button" class="ui home title" title="하늘로 돌아가기 (Esc)">Late night</button>
+    <span class="ui date"></span>
+    <span class="ui time"></span>
+    <h1>Hi there,<br>How's your work going?</h1>
+    <form autocomplete="off">
+      <input maxlength="160" aria-label="Tell me what's distracting you" placeholder="Tell me what’s distracting you…">
+      <button type="submit">Release</button>
+    </form>
+    <div id="breathe">
+      <p id="cue" aria-live="polite"></p>
+      <svg id="graph" aria-label="호흡 그래프">
+        <defs><linearGradient id="bar" x1="0" y1="16" x2="0" y2="192" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#c9d6e4" stop-opacity=".3"/><stop offset=".5" stop-color="#bf76af" stop-opacity=".6"/><stop offset="1" stop-color="#690e2d"/></linearGradient></defs>
+      </svg>
+      <button type="button" id="sensor"></button>
+    </div>
+    <div id="note">
+      <div id="star"><img src="__BIGGLOW__" alt=""><img class="core" src="__BIGSTAR__" alt=""></div>
+      <p id="noteTitle">Feel lighter? Here's your note.</p>
+      <div id="noteDate"></div>
+      <section class="part"><h2>What was on your mind</h2><p id="noteWorry"></p></section>
+      <section class="part"><h2 id="noteBreathLabel">Your breath</h2><div id="noteGraph"></div></section>
+      <section class="part"><h2 id="noteTipLabel"></h2><p id="noteTip"></p></section>
+      <button type="button" id="again" hidden>Breathe again</button>
+    </div>
+  </section>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const ASSETS = __ASSETS__;           // [dataURI, 원본 너비, 원본 높이]
+
+let W = 1728, H = 1117, k = 1;       // 화면 크기(배치 단위)와 확대 배율
+let R = 700;                         // 구면 반지름 (시안: 지름 1528인 원에 700)
+let compact = false, spread = 1, sizeScale = 1, falloff = 700;
+const TH0 = 62 * Math.PI / 180;      // 여기까지는 구면, 바깥은 같은 기울기로 이어져 원 밖에도 보입니다.
+const WORLD = { x: 1600, y: 850 };  // 에셋이 흩어지는 범위(평면 좌표)
+const NEAR = 1.25, FAR = .42;       // 크기 배율: 원 중심에서 NEAR, 가장자리에서 FAR
+const TODAY = new Date();
+const DAYS = new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 0).getDate();   // 이번 달: 에셋 하나가 하루
+const SEED = 1211;                   // 바꾸면 다른 랜덤 배치가 됩니다.
+
+// ── 랜덤 배치 (시드 고정: 새로고침해도 같은 하늘) ──
+let s = SEED;
+const rand = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+const items = [];
+let bag = [];
+for (let tries = 0; tries < 20000 && items.length < DAYS; tries++) {
+  if (!bag.length) bag = ASSETS.map((_, i) => i).sort(() => rand() - .5);   // 10종이 고르게 섞이도록
+  const a = bag[bag.length - 1];
+  const scale = .45 + Math.pow(rand(), 1.4) * .55;                           // 작은 것이 더 많게
+  const w = ASSETS[a][1] * scale, h = ASSETS[a][2] * scale;
+  const x = (rand() * 2 - 1) * WORLD.x, y = (rand() * 2 - 1) * WORLD.y;
+  const radius = Math.sqrt(w * h) * .5;
+  const gap = 90 + rand() * 170;                                             // 간격도 불규칙하게
+  if (items.some(o => Math.hypot(o.x - x, o.y - y) < o.radius + radius + gap)) continue;
+  bag.pop();
+  items.push({ a, x, y, w, h, radius, rot: (rand() * 2 - 1) * (a === 0 ? .12 : .35) });
+}
+items.sort((p, q) => p.x - q.x);     // 왼쪽에서 오른쪽으로 1일 → 말일
+
+// ── three.js ──
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+renderer.setClearColor(0x000000, 0);
+stage.querySelector('.ui').before(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(0, W, 0, H, -1, 1);   // 왼쪽 위가 (0,0)
+
+const vertexShader = /* glsl */`
+  uniform vec2 uPos, uSize, uPan, uCenter;
+  uniform float uSpread, uScale, uFalloff;
+  uniform float uRot, uR, uTh0, uNear, uFar;
+  varying vec2 vUv;
+  varying float vDist;
+  float warp(float rho) {
+    float rho0 = uR * uTh0;
+    return rho <= rho0 ? uR * sin(rho / uR) : uR * sin(uTh0) + (rho - rho0) * cos(uTh0);
+  }
+  void main() {
+    vUv = vec2(position.x + .5, .5 - position.y);
+    vec2 p = position.xy * uSize * uScale;
+    float c = cos(uRot), n = sin(uRot);
+    vec2 center = uPos * uSpread + uPan;
+    float size = mix(uNear, uFar, smoothstep(0.0, 1.0, warp(length(center)) / uFalloff));   // 멀수록 작게
+    vec2 flatPos = center + size * vec2(c * p.x - n * p.y, n * p.x + c * p.y);
+    float rho = length(flatPos), r = warp(rho);
+    vec2 screen = uCenter + (rho > .001 ? flatPos * (r / rho) : vec2(0.0));
+    vDist = r / uFalloff;
+    gl_Position = projectionMatrix * viewMatrix * vec4(screen, 0.0, 1.0);
+  }`;
+const fragmentShader = /* glsl */`
+  uniform sampler2D uMap;
+  uniform float uLit;                 // 기록이 있는 날: 1
+  varying vec2 vUv;
+  varying float vDist;
+  void main() {
+    vec4 t = texture2D(uMap, vUv);
+    float fade = 1.0 - .3 * clamp((vDist - .55) / .4, 0.0, 1.0);
+    fade = mix(fade, 1.0, uLit);          // 빛나는 에셋은 가장자리에서도 흐려지지 않습니다.
+    gl_FragColor = vec4(mix(t.rgb, vec3(1.0, .97, .86), .35 * uLit), t.a * fade);
+  }`;
+
+const pan = new THREE.Vector2();
+const geometry = new THREE.PlaneGeometry(1, 1, 24, 24);   // 잘게 나눠야 둥글게 휩니다.
+const loader = new THREE.TextureLoader();
+const textures = ASSETS.map(([uri]) => loader.load(uri, () => requestRender()));
+
+const shared = { uPan: { value: pan }, uCenter: { value: new THREE.Vector2() }, uR: { value: R }, uTh0: { value: TH0 },
+  uNear: { value: NEAR }, uFar: { value: FAR }, uSpread: { value: 1 }, uScale: { value: 1 }, uFalloff: { value: R } };
+// 기록이 있는 에셋 뒤에 깔리는 빛무리
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = glowCanvas.height = 256;
+const brush = glowCanvas.getContext('2d');
+const gradient = brush.createRadialGradient(128, 128, 0, 128, 128, 128);
+for (const [stop, alpha] of [[0, .85], [.3, .55], [.6, .18], [1, 0]]) gradient.addColorStop(stop, `rgba(255,232,170,${alpha})`);
+brush.fillStyle = gradient;
+brush.fillRect(0, 0, 256, 256);
+const glowTexture = new THREE.CanvasTexture(glowCanvas);
+const glows = [];                    // 날짜 순서대로 { halo, lit }
+
+for (const it of items) {
+  const material = new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uMap: { value: textures[it.a] }, uLit: { value: 0 }, uPos: { value: new THREE.Vector2(it.x, it.y) },
+      uSize: { value: new THREE.Vector2(it.w, it.h) }, uRot: { value: it.rot }, ...shared }
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;   // 위치를 셰이더에서 정하므로 끕니다.
+  scene.add(mesh);
+
+  const side = Math.max(it.w, it.h) * 2.3;
+  const halo = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uMap: { value: glowTexture }, uLit: { value: 0 }, uPos: material.uniforms.uPos,
+      uSize: { value: new THREE.Vector2(side, side) }, uRot: { value: 0 }, ...shared }
+  }));
+  halo.frustumCulled = false;
+  halo.renderOrder = -1;             // 모든 에셋보다 뒤에
+  halo.visible = false;
+  scene.add(halo);
+  glows.push({ halo, lit: material.uniforms.uLit });
+}
+
+const spots = [];                    // 화면상의 에셋·숫자 위치 (클릭 판정용)
+const labels = items.map((it, i) => {
+  const el = document.createElement('span');
+  el.className = 'ui day';
+  el.textContent = i + 1;
+  stage.append(el);
+  return el;
+});
+
+// 셰이더와 같은 왜곡을 적용해 숫자를 각 에셋 아래에 붙입니다. 글자는 읽기 쉽게 똑바로 둡니다.
+function placeLabels() {
+  const rho0 = R * TH0;
+  const warp = rho => rho <= rho0 ? R * Math.sin(rho / R) : R * Math.sin(TH0) + (rho - rho0) * Math.cos(TH0);
+  const CX = W / 2, CY = H / 2;
+  items.forEach((it, i) => {
+    const cx = it.x * spread + pan.x, cy = it.y * spread + pan.y;
+    const t = Math.min(1, warp(Math.hypot(cx, cy)) / falloff);
+    const size = NEAR + (FAR - NEAR) * t * t * (3 - 2 * t);   // 셰이더의 크기 배율과 같은 식
+    const y = cy + it.h * .5 * size * sizeScale;
+    const d = Math.hypot(cx, cy), q = d > .001 ? warp(d) / d : 1;
+    const rho = Math.hypot(cx, y);
+    const r = warp(rho), m = rho > .001 ? r / rho : 0;
+    const text = compact ? Math.max(.45, size * .8) : size;   // 작은 화면에서도 읽히는 크기
+    labels[i].style.transform = `translate(${CX + cx * m - 24}px, ${CY + y * m - 2}px) scale(${text})`;
+    labels[i].style.opacity = 1 - .3 * Math.max(0, Math.min(1, (r / falloff - .55) / .4));
+    spots[i] = { x: CX + cx * q, y: CY + cy * q, radius: Math.max(24, Math.max(it.w, it.h) * size * sizeScale * q * .5),
+                 labelX: CX + cx * m, labelY: CY + y * m - 2 + 18 * text };
+  });
+}
+
+let queued = false;
+function requestRender() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; renderer.render(scene, camera); placeLabels(); });
+}
+
+function resize() {
+  const vw = innerWidth, vh = innerHeight;
+  compact = !(vw >= 1000 && vw / vh >= 1.2 && vh >= 600);
+  k = compact ? 1 : Math.min(vw / 1728, vh / 1117);
+  W = vw / k; H = vh / k;
+  // 원의 지름: 넓은 화면은 시안 값, 세로 화면은 양옆이 살짝 넘치게.
+  const d = !compact ? 1528 : H > W ? W * 1.35 : Math.min(W * .884, H * 1.37);
+  R = d * 700 / 1528;
+  spread = compact ? Math.max(R / 700, .6) : 1;       // 에셋 사이 거리
+  sizeScale = compact ? .7 : 1;                       // 에셋 크기
+  falloff = compact ? Math.max(R, Math.max(W, H) * .6) : R;   // 이 거리에서 가장 작아집니다.
+
+  document.body.classList.toggle('compact', compact);
+  document.body.classList.toggle('short', compact && H < 500);
+  stage.style.cssText = `width:${W}px; height:${H}px; transform:scale(${k}); --d:${d}px`;
+  camera.right = W; camera.bottom = H; camera.updateProjectionMatrix();
+  shared.uCenter.value.set(W / 2, H / 2);
+  shared.uR.value = R; shared.uSpread.value = spread; shared.uScale.value = sizeScale; shared.uFalloff.value = falloff;
+  renderer.setPixelRatio(Math.min(devicePixelRatio * k, 2));
+  renderer.setSize(W, H, false);
+  clampPan();
+  requestRender();
+}
+// 모든 에셋을 화면 가운데까지 끌어올 수 있는 범위
+function clampPan() {
+  const x = WORLD.x * spread, y = WORLD.y * spread;
+  pan.set(Math.max(-x, Math.min(x, pan.x)), Math.max(-y, Math.min(y, pan.y)));
+}
+
+// ── 화면 전환: 에셋 클릭 → 대화 화면 ──
+const chat = document.getElementById('chat');
+const input = chat.querySelector('input');
+let chatOpen = false;
+
+function hit(e) {
+  const box = stage.getBoundingClientRect();
+  const x = (e.clientX - box.left) / k, y = (e.clientY - box.top) / k;
+  let best = 0, score = 1;
+  spots.forEach((p, i) => {
+    const near = Math.min(Math.hypot(x - p.x, y - p.y) / p.radius, Math.hypot(x - p.labelX, y - p.labelY) / 22);
+    if (near <= score) { score = near; best = i + 1; }
+  });
+  return best;                                   // 날짜(1~31), 없으면 0
+}
+function show(day, step = 1, done = false, saved = false) {
+  again.hidden = !saved;
+  note.scrollTop = 0;
+  chatOpen = !!day;
+  const noted = chatOpen && done;
+  const breathing = chatOpen && step === 2 && !done;
+  if (day && step === 1 && !done) input.value = '';
+  chat.classList.toggle('breathing', breathing);
+  if (breathing) { input.blur(); startBreathing(); } else stopBreathing(noted && !saved ? 2800 : 0);
+  chat.classList.toggle('note', noted);
+  note.classList.remove('reveal');
+  if (noted) later(() => note.classList.add('reveal'), saved ? 500 : 2800);   // 방금 만든 노트는 시안 화면을 잠시 보여 준 뒤 펼칩니다.
+  chat.classList.toggle('open', chatOpen);
+  chat.inert = !chatOpen;
+  stage.classList.remove('hovering');
+  // 터치 기기는 화면 키보드가 인사말을 가리지 않도록 자동으로 열지 않습니다.
+  if (chatOpen && step === 1 && !done && matchMedia('(pointer: fine)').matches) setTimeout(() => chatOpen && history.state?.step === 1 && input.focus({ preventScroll: true }), 600);
+}
+function openChat(day) {
+  cancelAnimationFrame(glide);
+  const record = loadRecord(day);
+  if (record) {                                    // 기록이 있는 날은 노트를 바로 보여 줍니다.
+    renderNote(day, record);
+    history.pushState({ day, step: 1, done: true, saved: true }, '', `#day-${day}-note`);
+    return show(day, 1, true, true);
+  }
+  history.pushState({ day, step: 1 }, '', `#day-${day}`); show(day);
+}
+function release_() {
+  const day = history.state?.day;
+  if (!day || history.state.step !== 1 || history.state.done) return;
+  history.pushState({ day, step: 2 }, '', `#day-${day}-breathe`);
+  show(day, 2);
+}
+function closeChat() { if (history.state?.day) history.go(-history.state.step); }   // 어느 화면이든 하늘로
+addEventListener('popstate', e => {
+  const { day, step, done, saved } = e.state ?? {};
+  if (saved) renderNote(day, loadRecord(day));
+  show(day, step, done, saved);
+});
+chat.querySelector('.home').addEventListener('click', closeChat);
+chat.querySelector('form').addEventListener('submit', e => { e.preventDefault(); release_(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && chatOpen) closeChat(); });
+
+// ── 호흡: 멘트 순서 ──
+const CUES = {                        // 화면에 머무는 시간(ms). 여기서 속도를 바꿉니다.
+  intro: ["Let's breathe first, then we'll talk.", 5000],
+  in:    ['Breathe in…', 4000],
+  hold:  ['Hold…', 4000],
+  out:   ['Breathe out…', 6000],
+};
+const AFTER_OUT = 2500;               // 그래프를 보여 주고 노트로 넘어가기까지
+const cue = document.getElementById('cue');
+let timers = [];
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+// ── 전등(아두이노 LED): 토글이 On이면 켜 두고, 내쉴 때 촛불처럼 꺼졌다가 노트에서 다시 켭니다. ──
+let lampOn = false, snuffed = false, flickering = false;
+// 지금 있어야 할 밝기. 아두이노 명령: I<ms> 밝아지기, O<ms> 어두워지기, X 끄기
+const lampCommand = (ms = 800) => lampOn && !snuffed ? `I${ms}` : 'X';
+// [시작 시점(ms), 명령]: 끝나기 전에 다음 명령이 끼어들어 불꽃이 흔들리다 꺼집니다.
+const CANDLE = [[0, 'O260'], [150, 'I130'], [300, 'O320'], [500, 'I150'], [680, 'O230'], [820, 'I100'], [930, 'O1100']];
+const BLOW = 1;                 // 내쉬는 동안 습도가 이만큼(%) 오르면 입김으로 봅니다.
+let blowBase = null;            // 내쉬기 시작할 때의 습도 (감지를 기다리는 중이 아니면 null)
+function blowOut() {
+  if (!lampOn) return;
+  snuffed = true; flickering = true;
+  for (const [at, command] of CANDLE) later(() => sendLed(command), at);
+  later(() => { flickering = false; }, 2100);
+}
+// 센서가 있으면 입김이 닿을 때 끄고, 없으면 시간에 맞춰 끕니다.
+function waitForBlow() {
+  if (fresh()) blowBase = reading.h;
+  else later(blowOut, 500);
+}
+function say(key) {
+  cue.style.opacity = 0;
+  later(() => { cue.textContent = CUES[key][0]; cue.style.opacity = 1; if (key === 'out') waitForBlow(); }, 600);
+}
+function relight() {
+  snuffed = false;
+  sendLed(lampCommand(1500));
+}
+// 호흡이 끝나거나 그만두면 토글 상태로 돌아갑니다. 노트로 넘어갈 때는 노트가 펼쳐질 때 다시 켭니다.
+function stopBreathing(relightAfter = 0) {
+  timers.forEach(clearTimeout);
+  timers = [];
+  flickering = false;
+  blowBase = null;
+  if (!relightAfter || !snuffed) return relight();
+  sendLed('O900');
+  later(relight, relightAfter);
+}
+function startBreathing() {
+  stopBreathing();
+  clearGraph();
+  cue.textContent = CUES.intro[0];
+  cue.style.opacity = 1;
+  autoConnect();
+  later(breatheOnce, CUES.intro[1]);
+}
+function breatheOnce() {
+  say('in'); clearGraph();
+  later(() => say('hold'), CUES.in[1]);
+  later(() => { say('out'); later(drawGraph, 600); }, CUES.in[1] + CUES.hold[1]);
+  later(finish, CUES.in[1] + CUES.hold[1] + CUES.out[1] + AFTER_OUT);
+}
+
+// ── 그래프: 세로선 24개, 시안에서 별이 있는 15칸에 차례로 값을 찍습니다. ──
+const SLOTS = [0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 15, 16, 19, 21, 23];
+const graph = document.getElementById('graph');
+const svg = (name, attrs) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+};
+const bars = Array.from({ length: 24 }, () => graph.appendChild(svg('rect', { y: 16, width: 1, fill: 'url(#bar)' })));
+const stars = SLOTS.map(slot => {
+  const g = svg('g', { class: 'star' });
+  const mark = svg('g', { class: 'mark' });
+  mark.append(svg('image', { href: '__STARGLOW__', x: -13.5, y: -14.85, width: 27, height: 29.7, preserveAspectRatio: 'none' }),
+              svg('image', { href: '__STAR__', x: -5.75, y: -7.25, width: 11.5, height: 14.5 }));
+  const value = svg('text', { x: 9, y: -1 });
+  value.append(svg('tspan', { class: 'humidity' }), svg('tspan', { class: 'temp', x: 9, dy: '1.15em' }));
+  g.append(mark, value);
+  if ([0, 7, 15, 23].includes(slot)) g.classList.add('key');
+  g.slot = slot; g.level = 0; g.size = 1;
+  graph.append(g);
+  return g;
+});
+let gap = 57.39, barHeight = 176, graphWidth = 1369;   // 세로선 간격·길이, 그래프 폭
+const lineX = i => 24.5 + i * gap;
+// level: 0(아래) ~ 1(위)
+function place(g, level = g.level, size = g.size) {
+  g.level = level; g.size = size;
+  const y = 16 + barHeight * (150 - level * 117) / 176;
+  g.style.transform = `translate(${lineX(g.slot)}px, ${y}px)`;
+  g.querySelector('.mark').style.transform = `scale(${size})`;      // 글자 크기는 그대로
+}
+function layoutGraph() {
+  graphWidth = Math.min(1369, W - 32);
+  gap = (graphWidth - 49) / 23;
+  graph.classList.toggle('narrow', gap < 40);
+  barHeight = compact ? (H < 500 ? 90 : 120) : 176;
+  const box = { width: graphWidth, height: barHeight + 34, viewBox: `0 0 ${graphWidth} ${barHeight + 34}` };
+  for (const key in box) graph.setAttribute(key, box[key]);
+  graph.querySelector('#bar').setAttribute('y2', 16 + barHeight);
+  bars.forEach((bar, i) => { bar.setAttribute('x', lineX(i) - .5); bar.setAttribute('height', barHeight); });
+  stars.forEach(g => place(g));
+}
+
+function clearGraph() {
+  stars.forEach(g => { g.style.opacity = 0; });
+}
+function plot(g, p) {                                // 예시값은 숫자로 보이지 않습니다.
+  g.querySelector('.humidity').textContent = p.h == null ? '' : `${p.h.toFixed(1)}%`;
+  g.querySelector('.temp').textContent = p.t == null ? '' : `${p.t.toFixed(1)}°`;
+  g.style.opacity = 1;
+  place(g, p.level, p.size);
+}
+function drawGraph() {
+  const base = fresh() ? reading : null;            // 내쉬기 시작할 때의 값이 기준
+  const seed = Math.random() * 6;
+  sampled = !base;
+  points = [];
+  const step = (CUES.out[1] - 1100) / stars.length;
+  stars.forEach((g, i) => {
+    g.style.transition = 'none';
+    place(g, -.17, 1);
+    later(() => {
+      let level, warmth = 0;
+      const now = base && (reading || base);         // 그리는 도중 연결이 끊기면 마지막 기준값을 씁니다.
+      if (base) {                                    // 습도 -2%~+12% 변화를 선의 아래~위에 대응
+        level = (now.h - base.h + 2) / 14;
+        warmth = now.t - base.t;
+      } else {                                       // 센서가 없을 때의 예시값
+        const k = i / (stars.length - 1);
+        level = .2 + .55 * Math.sin(k * Math.PI) + .2 * Math.sin(k * 11 + seed);
+      }
+      level = Math.max(0, Math.min(1, level));
+      points[i] = { level, size: 1 + Math.max(-.2, Math.min(.35, warmth * .2)), h: now ? now.h : null, t: now ? now.t : null };
+      g.style.transition = '';
+      plot(g, points[i]);
+    }, i * step + 30);
+  });
+}
+
+// ── 노트: 고민 + 호흡 그래프 + 랜덤 운세/작업 팁 ──
+// 실제 AI 호출 대신 아래 목록에서 하나를 무작위로 고릅니다.
+const TIPS = {
+  "Tonight's fortune": [
+    'Something you have been stuck on will loosen once you stop pulling at it.',
+    'A small, quiet win is closer than it looks.',
+    'The idea you almost threw away is worth one more look.',
+    'Tomorrow will be kinder to this problem than tonight has been.',
+    'Someone will understand your work sooner than you expect.',
+  ],
+  'A tip for your work': [
+    'Write down the very next step, small enough to finish in ten minutes.',
+    'Finish a rough version first, you can only polish what exists.',
+    'Choose one thing for the next half hour and close the rest.',
+    'Explain the problem out loud as if to a friend, then start where you hesitated.',
+    'Stop at a point where you know how to begin again tomorrow.',
+  ],
+};
+const note = document.getElementById('note');
+const pick = list => list[Math.floor(Math.random() * list.length)];
+let sampled = true;                   // 이번 그래프가 예시값인지
+let points = [];                      // 이번 그래프에 찍은 값
+
+// ── 기록: 날짜별로 이 브라우저(localStorage)에 저장합니다. ──
+const recordKey = day => `genie-lamp:${TODAY.getFullYear()}-${TODAY.getMonth() + 1}-${day}`;
+const memory = {};                                // 저장소를 못 쓰는 환경에서는 창을 닫기 전까지만
+function loadRecord(day) {
+  try { return JSON.parse(localStorage.getItem(recordKey(day))) ?? memory[day]; } catch { return memory[day]; }
+}
+function updateGlow() {                            // 기록이 있는 날의 에셋과 숫자를 밝힙니다.
+  glows.forEach(({ halo, lit }, i) => {
+    const saved = !!loadRecord(i + 1);
+    halo.visible = saved;
+    lit.value = saved ? 1 : 0;
+    labels[i].classList.toggle('lit', saved);
+  });
+  requestRender();
+}
+function saveRecord(day, record) {
+  if (record.sampled && loadRecord(day)?.sampled === false) return;   // 실측 기록은 예시값으로 덮지 않습니다.
+  memory[day] = record;
+  try { localStorage.setItem(recordKey(day), JSON.stringify(record)); } catch (err) { console.warn('기록 저장 실패:', err.message); }
+}
+
+function renderNote(day, record) {
+  // 선택한 에셋의 날짜 (상단 status bar는 오늘 날짜)
+  document.getElementById('noteDate').textContent =
+    new Date(TODAY.getFullYear(), TODAY.getMonth(), day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const worry = document.getElementById('noteWorry');
+  worry.textContent = record.worry || 'You kept it to yourself tonight.';
+  worry.classList.toggle('ko', /[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(worry.textContent));   // 한글이 섞이면 Inter 계열로
+  stars.forEach((g, i) => { g.style.transition = 'none'; if (record.points[i]) plot(g, record.points[i]); });
+  const copy = graph.cloneNode(true);             // 호흡 그래프를 그대로 옮깁니다.
+  copy.removeAttribute('id');
+  copy.querySelector('defs').remove();
+  copy.removeAttribute('width');            // 노트 폭에 맞춰 줄어듭니다.
+  copy.removeAttribute('height');
+  copy.style.cssText = '';
+  document.getElementById('noteGraph').replaceChildren(copy);
+  document.getElementById('noteBreathLabel').textContent = record.sampled ? 'Your breath, sample values' : 'Your breath';
+  document.getElementById('noteTipLabel').textContent = record.kind;
+  document.getElementById('noteTip').textContent = record.tip;
+}
+
+function finish() {
+  const { day } = history.state;
+  const kind = pick(Object.keys(TIPS));
+  const record = { worry: input.value.trim(), points, sampled, kind, tip: pick(TIPS[kind]) };
+  saveRecord(day, record);
+  updateGlow();
+  renderNote(day, record);
+  history.replaceState({ day, step: 2, done: true }, '', `#day-${day}-note`);   // 뒤로 가면 대화 화면
+  show(day, 2, true);
+}
+const again = document.getElementById('again');
+again.addEventListener('click', () => {
+  const { day } = history.state;
+  history.replaceState({ day, step: 1 }, '', `#day-${day}`);
+  show(day);
+});
+
+// ── 온습도 센서: USB 시리얼(9600bps)에서 "온도,습도" 한 줄씩 읽습니다. ──
+const sensorButton = document.getElementById('sensor');
+let reading = null, port = null, writer = null;
+function sendLed(command) {
+  writer?.write(new TextEncoder().encode(command + '\n')).catch(() => {});
+}
+const fresh = () => reading && performance.now() - reading.at < 6000;
+function sensorStatus() {
+  sensorButton.hidden = !!fresh();
+  sensorButton.textContent = !navigator.serial
+    ? (matchMedia('(pointer: fine)').matches ? 'Open in Chrome to connect the sensor, showing sample values' : 'Showing sample values')
+    : port ? 'Waiting for sensor, showing sample values' : 'Connect sensor, showing sample values';
+  sensorButton.disabled = !navigator.serial;
+}
+async function readSensor(p) {
+  if (port) return;
+  port = p;
+  try {
+    await p.open({ baudRate: 9600 });
+    writer = p.writable?.getWriter() ?? null;
+    const decoder = new TextDecoderStream();
+    p.readable.pipeTo(decoder.writable).catch(() => {});
+    const reader = decoder.readable.getReader();
+    let text = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (text + value).split('\n');
+      text = lines.pop().slice(-200);
+      for (const line of lines) {
+        const m = line.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*$/);
+        if (m && +m[2] <= 100) reading = { t: +m[1], h: +m[2], at: performance.now() };
+      }
+      sensorStatus();
+      if (blowBase != null && reading && reading.h - blowBase >= BLOW) { blowBase = null; blowOut(); }
+      if (!flickering) sendLed(lampCommand());
+    }
+  } catch (err) {
+    console.warn('센서 연결 실패:', err.message);
+  }
+  port = null; reading = null; writer = null;
+  sensorStatus();
+}
+async function autoConnect() {                       // 한 번 허용한 센서는 다시 묻지 않고 연결
+  sensorStatus();
+  const [known] = await navigator.serial?.getPorts() ?? [];
+  if (known) readSensor(known);
+}
+sensorButton.addEventListener('click', async () => {
+  try { readSensor(await navigator.serial.requestPort()); } catch { /* 선택 취소 */ }
+});
+setInterval(sensorStatus, 1000);
+
+const lamp = document.getElementById('lamp');
+lamp.addEventListener('click', async e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  lampOn = button.dataset.on === '1';
+  lamp.classList.toggle('on', lampOn);
+  lamp.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
+  sendLed(lampCommand());
+  if (!lampOn || port || !navigator.serial) return;
+  const [known] = await navigator.serial.getPorts();   // 처음 켤 때 센서(아두이노)를 연결합니다.
+  if (known) readSensor(known);
+  else try { readSensor(await navigator.serial.requestPort()); } catch { /* 선택 취소 */ }
+});
+
+// ── status bar: 실제 날짜와 시간 ──
+function tick() {
+  const now = new Date();
+  const date = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const time = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '');
+  document.querySelectorAll('.date').forEach(el => { el.textContent = date; });
+  document.querySelectorAll('.time').forEach(el => { el.textContent = time; });
+}
+tick();
+setInterval(tick, 1000);
+for (const [name, offset] of [['prev', -1], ['next', 1]]) {
+  const month = new Date(TODAY.getFullYear(), TODAY.getMonth() + offset, 1);
+  document.querySelector(`.month.${name}`).innerHTML = `${month.toLocaleDateString('en-US', { month: 'short' })}<br>${month.getFullYear()}`;
+}
+document.title = `Genie Lamp — ${TODAY.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+
+// ── 조작: 우클릭 드래그(관성 포함), 터치 드래그, 트랙패드·휠 ──
+let press = null, drag = null, velocity = { x: 0, y: 0 }, glide = 0;
+function move(dx, dy) {
+  pan.x += dx; pan.y += dy;
+  clampPan();
+  requestRender();
+}
+addEventListener('contextmenu', e => { if (!chatOpen) e.preventDefault(); });
+stage.addEventListener('pointerdown', e => {
+  if (chatOpen || !e.isPrimary || e.target.closest('#lamp')) return;
+  e.preventDefault();
+  cancelAnimationFrame(glide);
+  const touch = e.pointerType !== 'mouse';
+  if (e.button === 0) press = { x: e.clientX, y: e.clientY, moved: false };
+  if (e.button !== 2 && !touch) return;
+  drag = { x: e.clientX, y: e.clientY, t: performance.now() };
+  velocity = { x: 0, y: 0 };
+  stage.setPointerCapture(e.pointerId);
+  stage.classList.add('dragging');
+});
+stage.addEventListener('pointermove', e => {
+  if (!e.isPrimary) return;
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press.moved = true;
+  if (!drag) { if (!chatOpen) stage.classList.toggle('hovering', !e.target.closest('#lamp') && !!hit(e)); return; }
+  const dx = (e.clientX - drag.x) / k, dy = (e.clientY - drag.y) / k;
+  velocity = { x: dx, y: dy };
+  drag = { x: e.clientX, y: e.clientY, t: performance.now() };
+  move(dx, dy);
+});
+function release() {
+  if (!drag) return;
+  const moving = performance.now() - drag.t < 80;
+  drag = null;
+  stage.classList.remove('dragging');
+  if (!moving) return;
+  const step = () => {
+    velocity.x *= .92; velocity.y *= .92;
+    move(velocity.x, velocity.y);
+    if (Math.hypot(velocity.x, velocity.y) > .3) glide = requestAnimationFrame(step);
+  };
+  glide = requestAnimationFrame(step);
+}
+stage.addEventListener('pointerup', e => {
+  if (!e.isPrimary) return;
+  if (!chatOpen && press && !press.moved && e.button === 0) {
+    const day = hit(e);
+    if (day) openChat(day);
+  }
+  press = null;
+  release();
+});
+stage.addEventListener('pointercancel', () => { press = null; release(); });
+addEventListener('wheel', e => {
+  if (chatOpen) return;                          // 노트 화면은 스크롤할 수 있어야 합니다.
+  e.preventDefault();
+  cancelAnimationFrame(glide);
+  move(-e.deltaX / k, -e.deltaY / k);
+}, { passive: false });
+
+// 모든 준비가 끝난 뒤 첫 배치
+addEventListener('resize', () => { resize(); layoutGraph(); });
+resize();
+layoutGraph();
+updateGlow();
+autoConnect();
+chat.inert = true;
+history.replaceState(null, '', location.pathname);
+</script>
+</body>
+</html>
