@@ -21,7 +21,7 @@
   @supports (height:100dvh) { :root { --u:min(100vw / 1728, 100dvh / 1117); } }
 
   .backdrop { position:fixed; inset:0; background:url(assets/bg.svg) center / 100% 100% no-repeat; }
-  .backdrop img { position:absolute; left:0; top:0; width:100%; height:91.8%; object-fit:cover; opacity:.5; }
+  .backdrop img { position:absolute; left:0; top:0; width:100%; height:91.8%; object-fit:cover; opacity:.25; }
   header { position:fixed; z-index:2; left:0; right:0; top:0; display:flex; justify-content:space-between;
            padding:calc(24 * var(--u)) calc(33 * var(--u)) 0; font-size:max(13px, calc(20 * var(--u))); line-height:1.4; pointer-events:none; white-space:nowrap; }
 
@@ -37,7 +37,7 @@
   .lead { --cx:864.5; --top:267; font-size:max(12px, calc(20 * var(--u))); line-height:1.4; }
 
   /* 방향 화살표 */
-  .nav { position:absolute; display:flex; flex-direction:column; align-items:center; gap:calc(30 * var(--u));
+  .nav { position:absolute; z-index:1; display:flex; flex-direction:column; align-items:center; gap:calc(30 * var(--u));
          color:rgba(255,255,255,.8); font:400 max(16px, calc(28 * var(--u)))/1.29 var(--display); letter-spacing:-.005em; text-align:center; transition:color .2s; }
   .nav:hover { color:#fff; }
   .nav i { display:block; width:max(14px, calc(22 * var(--u))); aspect-ratio:1; background:url(assets/arrow.svg) center / contain no-repeat; transition:translate .25s; }
@@ -67,12 +67,12 @@
   .qr img { display:block; width:100%; height:100%; object-fit:cover; }
 
   /* ── Design System ── */
-  .system { position:absolute; left:calc(200 * var(--u)); top:calc(284 * var(--u)); width:calc(1328 * var(--u)); font-size:max(10px, calc(14 * var(--u))); line-height:1.4; }
+  .system { position:absolute; left:calc(200 * var(--u)); top:calc(258 * var(--u)); width:calc(1328 * var(--u)); font-size:max(10px, calc(14 * var(--u))); line-height:1.4; }
   .system h3 { color:rgba(255,255,255,.55); font-size:max(12px, calc(16 * var(--u))); margin-bottom:calc(14 * var(--u)); }
   .system small { display:block; color:rgba(255,255,255,.55); font-size:max(10px, calc(12 * var(--u))); }
   .colors { display:grid; grid-template-columns:repeat(8, 1fr); gap:calc(16 * var(--u)); list-style:none; margin:0; padding:0; color:rgba(255,255,255,.9); }
-  .colors i { display:block; height:calc(64 * var(--u)); margin-bottom:calc(10 * var(--u)); border-radius:calc(16 * var(--u)); border:1px solid rgba(255,255,255,.25); background:var(--c); }
-  .pair { display:grid; grid-template-columns:calc(560 * var(--u)) calc(704 * var(--u)); justify-content:space-between; margin-top:calc(34 * var(--u)); }
+  .colors i { display:block; height:calc(48 * var(--u)); margin-bottom:calc(10 * var(--u)); border-radius:calc(16 * var(--u)); border:1px solid rgba(255,255,255,.25); background:var(--c); }
+  .pair { display:grid; grid-template-columns:calc(560 * var(--u)) calc(704 * var(--u)); justify-content:space-between; margin-top:calc(28 * var(--u)); }
   .type { color:rgba(255,255,255,.9); }
   .type div { display:grid; grid-template-columns:calc(340 * var(--u)) 1fr; align-items:center; min-height:calc(44 * var(--u)); white-space:nowrap; }
   .input { display:flex; align-items:center; justify-content:space-between; gap:8px; height:calc(54 * var(--u)); padding:0 calc(5 * var(--u)) 0 calc(40 * var(--u));
@@ -87,10 +87,17 @@
   .toggle[aria-checked="true"] i { translate:0 0; }
   .toggle[aria-checked="true"] span:nth-of-type(1) { color:rgba(255,255,255,.95); }
   .toggle[aria-checked="true"] span:nth-of-type(2) { color:#161616; }
-  .assets { margin-top:calc(36 * var(--u)); }
+  .assets { margin-top:calc(28 * var(--u)); }
   .assets ul { display:grid; grid-template-columns:repeat(10, 1fr); align-items:center; list-style:none; margin:0; padding:0; text-align:center; }
-  .assets li { display:grid; grid-template-rows:calc(240 * var(--u)) auto; justify-items:center; align-items:center; }
-  .assets img { width:calc(var(--w) / 2 * var(--u)); }
+  .assets li { display:grid; grid-template-rows:calc(170 * var(--u)) auto; justify-items:center; align-items:center; }
+  .assets img { width:calc(var(--w) / 2.8 * var(--u)); }
+  .tokens ul { display:flex; align-items:flex-end; list-style:none; margin:0; padding:0; color:rgba(255,255,255,.9); }
+  .spacing ul { justify-content:space-between; }
+  .spacing i { display:block; width:calc(var(--s) * var(--u)); height:calc(44 * var(--u)); margin-bottom:calc(8 * var(--u)); background:#c9d6e4; }
+  .radius ul { gap:calc(40 * var(--u)); }
+  .radius i { display:block; width:calc(var(--w) * var(--u)); height:calc(var(--h) * var(--u)); margin-bottom:calc(8 * var(--u));
+              border-radius:calc(var(--r) * var(--u)); border:1px solid #c9d6e4; background:rgba(255,255,255,.12); }
+  .radius li { display:flex; flex-direction:column; justify-content:flex-end; }
 
   /* ── Changes: 시안 좌표(1728×1117)를 그대로 사용 ── */
   .flow { position:absolute; inset:0; color:#fff; font-size:max(11px, calc(20 * var(--u))); line-height:1.4; }
@@ -150,6 +157,11 @@
     .release { width:92px; height:42px; font-size:14px; }
     .controls { flex-wrap:wrap; gap:14px; margin-top:20px; }
     .toggle { width:205px; height:54px; font-size:16px; }
+    .spacing ul { flex-wrap:wrap; justify-content:flex-start; gap:14px 16px; }
+    .spacing li { min-width:56px; }
+    .spacing i { width:calc(var(--s) * 1px); height:36px; margin-bottom:6px; }
+    .radius ul { flex-wrap:wrap; gap:16px 20px; }
+    .radius i { width:calc(var(--w) * .8px); height:calc(var(--h) * .8px); margin-bottom:6px; border-radius:999px; }
     .assets { margin-top:32px; }
     .assets ul { grid-template-columns:repeat(5, 1fr); gap:16px 4px; }
     .assets li { grid-template-rows:120px auto; }
@@ -249,6 +261,28 @@
               <span class="release">Release</span>
             </div>
             <small>Toggle / Lamp, Button / Release</small>
+          </div>
+        </div>
+        <div class="pair tokens">
+          <div class="spacing">
+            <h3>Spacing</h3>
+            <ul>
+              <li><i style="--s:5"></i>space-1<small>5 px</small></li>
+              <li><i style="--s:10"></i>space-2<small>10 px</small></li>
+              <li><i style="--s:20"></i>space-3<small>20 px</small></li>
+              <li><i style="--s:24"></i>space-4<small>24 px</small></li>
+              <li><i style="--s:30"></i>space-5<small>30 px</small></li>
+              <li><i style="--s:33"></i>space-6<small>33 px</small></li>
+              <li><i style="--s:40"></i>space-7<small>40 px</small></li>
+            </ul>
+          </div>
+          <div class="radius">
+            <h3>Radius</h3>
+            <ul>
+              <li><i style="--w:100; --h:44; --r:22"></i>radius-button<small>22 px, Release button</small></li>
+              <li><i style="--w:240; --h:54; --r:27"></i>radius-input<small>27 px, Input field</small></li>
+              <li><i style="--w:54; --h:54; --r:999"></i>radius-full<small>9999 px, Circle</small></li>
+            </ul>
           </div>
         </div>
         <div class="assets">
