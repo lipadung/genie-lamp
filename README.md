@@ -12,6 +12,16 @@
 `prototype/index.html`을 브라우저에서 엽니다. 라이브러리와 글꼴을 불러오므로 인터넷이 필요합니다.
 센서 연결은 데스크톱 Chrome 또는 Edge에서만 됩니다.
 
+## 휴대폰에서 쓰기 (노트북 중계)
+
+휴대폰 ──Wi-Fi── 노트북 ──USB── 아두이노
+
+1. 아두이노를 노트북에 연결하고, Arduino 시리얼 모니터와 센서를 연결한 Chrome 탭을 닫습니다.
+2. `start-phone.command`를 더블클릭하거나 `python3 bridge.py`를 실행합니다. (macOS용)
+3. 휴대폰을 노트북과 같은 Wi-Fi에 연결하고, 화면에 표시된 주소(`http://…:8000`)를 엽니다.
+
+같은 네트워크의 다른 사람도 주소를 알면 접속할 수 있습니다.
+
 ## 하드웨어
 
 아두이노에 `prototype/arduino/genie_sensor/genie_sensor.ino`를 업로드합니다.
