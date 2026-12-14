@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Genie Lamp</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400&family=Inter:wght@400&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --ui:Inter, 'Pretendard Variable', sans-serif; --display:Cormorant, serif; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#161616; color:rgba(255,255,255,.7); font:400 16px/24px var(--ui); }
+  h1, h2, h3, p { margin:0; font-weight:400; }
+  a { color:inherit; text-decoration:none; }
+  button { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid #c9d6e4; outline-offset:4px; }
+
+  /* 시안 1728×1117 기준 단위 */
+  :root { --u:min(100vw / 1728, 100vh / 1117); }
+  @supports (height:100dvh) { :root { --u:min(100vw / 1728, 100dvh / 1117); } }
+
+  .backdrop { position:fixed; inset:0; background:url(assets/bg.svg) center / 100% 100% no-repeat; }
+  .backdrop img { position:absolute; left:0; top:0; width:100%; height:91.8%; object-fit:cover; opacity:.5; }
+  header { position:fixed; z-index:2; left:0; right:0; top:0; display:flex; justify-content:space-between;
+           padding:calc(24 * var(--u)) calc(33 * var(--u)) 0; font-size:max(13px, calc(20 * var(--u))); line-height:1.4; pointer-events:none; white-space:nowrap; }
+
+  /* ── 화면 전환: QR ← Main → Design System, Main ↓ Changes ── */
+  .screen { position:fixed; inset:0; overflow:hidden; visibility:hidden;
+            transform:translate(calc((var(--x) - var(--at-x, 0)) * 100%), calc((var(--y) - var(--at-y, 0)) * 100%));
+            transition:transform .9s cubic-bezier(.7,0,.2,1), visibility 0s .9s; }
+  .screen.current { visibility:visible; transition:transform .9s cubic-bezier(.7,0,.2,1), visibility 0s; }
+  .stage { position:absolute; left:50%; top:50%; width:calc(1728 * var(--u)); height:calc(1117 * var(--u)); transform:translate(-50%, -50%); }
+  .abs { position:absolute; transform:translateX(-50%); left:calc(var(--cx) * var(--u)); top:calc(var(--top) * var(--u)); text-align:center; white-space:nowrap; }
+
+  .title { --cx:864.5; --top:181; color:rgba(255,255,255,.9); font:300 max(34px, calc(64 * var(--u)))/1.15 var(--display); letter-spacing:-.015em; }
+  .lead { --cx:864.5; --top:267; font-size:max(12px, calc(20 * var(--u))); line-height:1.4; }
+
+  /* 방향 화살표 */
+  .nav { position:absolute; display:flex; flex-direction:column; align-items:center; gap:calc(30 * var(--u));
+         color:rgba(255,255,255,.8); font:400 max(16px, calc(28 * var(--u)))/1.29 var(--display); letter-spacing:-.005em; text-align:center; transition:color .2s; }
+  .nav:hover { color:#fff; }
+  .nav i { display:block; width:max(14px, calc(22 * var(--u))); aspect-ratio:1; background:url(assets/arrow.svg) center / contain no-repeat; transition:translate .25s; }
+  .nav.left i { transform:rotate(45deg); }         .nav.left:hover i { translate:-4px 0; }
+  .nav.right i { transform:rotate(135deg) scaleY(-1); } .nav.right:hover i { translate:4px 0; }
+  .nav.down i { transform:rotate(-135deg) scaleY(-1); } .nav.down:hover i { translate:0 4px; }
+  .nav.up i { transform:rotate(45deg) scaleY(-1); }     .nav.up:hover i { translate:0 -4px; }
+  .nav.left, .nav.right { top:calc(50% - 34 * var(--u)); width:calc(130 * var(--u)); min-width:64px; }
+  .nav.left { left:calc(40 * var(--u)); }
+  .nav.right { right:calc(40 * var(--u)); }
+  .nav.down, .nav.up { left:50%; translate:-50% 0; gap:calc(20 * var(--u)); }
+  .nav.down { bottom:calc(20 * var(--u)); }
+  .nav.up { top:calc(26 * var(--u)); }
+
+  /* ── Main ── */
+  .feature { position:absolute; left:calc((var(--cx) - 230) * var(--u)); top:0; width:calc(460 * var(--u)); text-align:center; }
+  .feature img { position:absolute; left:50%; translate:-50% 0; top:calc(var(--img-top) * var(--u)); width:calc(var(--img-w) * var(--u)); }
+  .feature h2 { position:absolute; width:100%; top:calc(668 * var(--u)); color:rgba(255,255,255,.9); font:300 max(22px, calc(36 * var(--u)))/1.5 var(--display); letter-spacing:-.015em; }
+  .feature p { position:absolute; width:100%; top:calc(754 * var(--u)); font-size:max(12px, calc(20 * var(--u))); line-height:1.4; }
+  .feature img { animation:float 6s ease-in-out infinite; }
+  .feature:nth-of-type(2) img { animation-delay:-2s; }
+  .feature:nth-of-type(3) img { animation-delay:-4s; }
+  @keyframes float { 50% { transform:translateY(calc(-10 * var(--u))); } }
+
+  /* ── QR ── */
+  .qr { position:absolute; left:calc(690 * var(--u)); top:calc(448 * var(--u)); width:calc(347 * var(--u)); aspect-ratio:1; background:#fff; min-width:200px; }
+  .qr img { display:block; width:100%; height:100%; object-fit:cover; }
+
+  /* ── Design System ── */
+  .system { position:absolute; left:calc(200 * var(--u)); top:calc(284 * var(--u)); width:calc(1328 * var(--u)); font-size:max(10px, calc(14 * var(--u))); line-height:1.4; }
+  .system h3 { color:rgba(255,255,255,.55); font-size:max(12px, calc(16 * var(--u))); margin-bottom:calc(14 * var(--u)); }
+  .system small { display:block; color:rgba(255,255,255,.55); font-size:max(10px, calc(12 * var(--u))); }
+  .colors { display:grid; grid-template-columns:repeat(8, 1fr); gap:calc(16 * var(--u)); list-style:none; margin:0; padding:0; color:rgba(255,255,255,.9); }
+  .colors i { display:block; height:calc(64 * var(--u)); margin-bottom:calc(10 * var(--u)); border-radius:calc(16 * var(--u)); border:1px solid rgba(255,255,255,.25); background:var(--c); }
+  .pair { display:grid; grid-template-columns:calc(560 * var(--u)) calc(704 * var(--u)); justify-content:space-between; margin-top:calc(34 * var(--u)); }
+  .type { color:rgba(255,255,255,.9); }
+  .type div { display:grid; grid-template-columns:calc(340 * var(--u)) 1fr; align-items:center; min-height:calc(44 * var(--u)); white-space:nowrap; }
+  .input { display:flex; align-items:center; justify-content:space-between; gap:8px; height:calc(54 * var(--u)); padding:0 calc(5 * var(--u)) 0 calc(40 * var(--u));
+           border-radius:999px; background:#161616; box-shadow:2px 2px 30px rgba(201,214,228,.3); font-size:max(11px, calc(16 * var(--u))); white-space:nowrap; overflow:hidden; }
+  .release { display:grid; place-items:center; width:calc(100 * var(--u)); height:calc(44 * var(--u)); flex:none; border-radius:999px; font-size:max(11px, calc(16 * var(--u)));
+             background:linear-gradient(#a48db2, #bf76af 50%, #c9d6e4); color:rgba(255,255,255,.7); }
+  .controls { display:flex; gap:calc(20 * var(--u)); align-items:center; margin-top:calc(40 * var(--u)); }
+  .toggle { position:relative; display:block; width:calc(205 * var(--u)); height:calc(54 * var(--u)); padding:0; border:0; border-radius:999px; background:rgba(255,255,255,.7); cursor:pointer; font-size:max(11px, calc(16 * var(--u))); }
+  .toggle i { position:absolute; left:2.44%; top:9.26%; width:48.78%; height:81.48%; border-radius:999px; background:linear-gradient(#a48db2, #bf76af 50%, #c9d6e4); translate:95% 0; transition:translate .35s cubic-bezier(.4,0,.2,1); }
+  .toggle span { position:absolute; top:50%; translate:-50% -50%; color:#161616; transition:color .35s; }
+  .toggle span:nth-of-type(1) { left:26.8%; } .toggle span:nth-of-type(2) { left:73.7%; color:rgba(255,255,255,.95); }
+  .toggle[aria-checked="true"] i { translate:0 0; }
+  .toggle[aria-checked="true"] span:nth-of-type(1) { color:rgba(255,255,255,.95); }
+  .toggle[aria-checked="true"] span:nth-of-type(2) { color:#161616; }
+  .assets { margin-top:calc(36 * var(--u)); }
+  .assets ul { display:grid; grid-template-columns:repeat(10, 1fr); align-items:center; list-style:none; margin:0; padding:0; text-align:center; }
+  .assets li { display:grid; grid-template-rows:calc(240 * var(--u)) auto; justify-items:center; align-items:center; }
+  .assets img { width:calc(var(--w) / 2 * var(--u)); }
+
+  /* ── Changes: 시안 좌표(1728×1117)를 그대로 사용 ── */
+  .flow { position:absolute; inset:0; color:#fff; font-size:max(11px, calc(20 * var(--u))); line-height:1.4; }
+  .flow .abs { --top:0; }
+  .star { position:absolute; left:calc((var(--cx) - 101) * var(--u)); top:calc((var(--cy) - 114) * var(--u)); width:calc(202 * var(--u)); aspect-ratio:202 / 227; }
+  .star img { position:absolute; }
+  .star .glow { inset:0; width:100%; height:100%; }
+  .star .core { left:18.24%; top:16.11%; width:63.59%; height:67.9%; }
+  .star.on { animation:glow 4s ease-in-out infinite; }
+  @keyframes glow { 50% { filter:brightness(1.18); } }
+  .wire { position:absolute; left:calc(var(--left) * var(--u)); top:calc(var(--top) * var(--u)); width:calc(80 * var(--u)); height:max(1px, calc(2 * var(--u))); }
+  .curve { position:absolute; left:calc(995 * var(--u)); top:calc(547 * var(--u)); width:calc(91 * var(--u)); height:calc(271 * var(--u)); }
+  .off { position:absolute; left:calc(834 * var(--u)); top:calc(432 * var(--u)); width:calc(129 * var(--u)); }
+  .step, .branch { display:contents; }
+
+  /* ── 세로·작은 화면: 겹쳐 놓지 않고 위에서 아래로 ── */
+  @media not all and (min-width:1000px) and (min-height:600px) and (min-aspect-ratio:6/5) {
+    header { padding:max(16px, env(safe-area-inset-top)) 16px 0; }
+    /* 화살표는 고정하고, 본문만 위아래 화살표 사이에서 스크롤합니다. */
+    .stage { position:absolute; left:0; right:0; top:calc(48px + env(safe-area-inset-top)); bottom:calc(92px + env(safe-area-inset-bottom));
+             width:auto; height:auto; transform:none; overflow-y:auto; overscroll-behavior:contain;
+             display:flex; flex-direction:column; align-items:center; gap:32px; padding:16px 20px 24px;
+             mask-image:linear-gradient(transparent, #000 16px, #000 calc(100% - 24px), transparent); }
+    .stage > * { flex:none; }
+    .abs, .feature, .feature img, .feature h2, .feature p, .qr, .system, .flow, .flow .abs, .star { position:static; transform:none; translate:none; }
+    .abs { white-space:normal; }
+    .title { font-size:clamp(34px, min(10vw, 11vh), 64px); }
+    .lead { max-width:30em; margin-top:-20px; font-size:14px; text-wrap:balance; }
+    .lead br { display:none; }
+
+    .nav { z-index:1; top:auto; bottom:max(14px, env(safe-area-inset-bottom)); gap:10px; width:auto; min-width:64px; font-size:17px; line-height:20px; }
+    .nav i { width:16px; }
+    .nav.left, .nav.right { top:auto; width:auto; }
+    .nav.left { left:16px; right:auto; }
+    .nav.right { right:16px; left:auto; }
+    .nav.down, .nav.up { left:50%; right:auto; translate:-50% 0; gap:10px; }
+    .nav.up { top:max(48px, env(safe-area-inset-top)); bottom:auto; flex-direction:column; }
+    #changes .stage { top:calc(112px + env(safe-area-inset-top)); bottom:0; padding-bottom:40px; }
+
+    .features { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:40px 24px; width:100%; max-width:900px; }
+    .feature { width:auto; display:flex; flex-direction:column; align-items:center; gap:8px; }
+    .feature img { height:120px; width:auto; }
+    .feature h2 { width:auto; font-size:30px; }
+    .feature p { width:auto; max-width:24em; font-size:14px; text-wrap:balance; }
+
+    .qr { width:min(347px, 72vw, max(180px, 100vh - 250px)); min-width:0; margin:auto 0; }
+
+    .system { width:100%; max-width:640px; font-size:12px; }
+    .system h3 { font-size:14px; margin-bottom:12px; }
+    .system small { font-size:11px; }
+    .colors { grid-template-columns:repeat(4, 1fr); gap:14px 10px; }
+    .colors i { height:48px; margin-bottom:6px; border-radius:12px; }
+    .pair { grid-template-columns:minmax(0, 1fr); gap:32px; margin-top:32px; }
+    .type div { grid-template-columns:1fr auto; gap:12px; min-height:44px; }
+    .type div span:first-child { white-space:normal; }
+    .input { height:52px; padding:0 5px 0 20px; font-size:14px; }
+    .release { width:92px; height:42px; font-size:14px; }
+    .controls { flex-wrap:wrap; gap:14px; margin-top:20px; }
+    .toggle { width:205px; height:54px; font-size:16px; }
+    .assets { margin-top:32px; }
+    .assets ul { grid-template-columns:repeat(5, 1fr); gap:16px 4px; }
+    .assets li { grid-template-rows:120px auto; }
+    .assets img { width:auto; height:auto; max-width:80%; max-height:110px; }
+
+    .flow { display:flex; flex-direction:column; align-items:center; gap:12px; width:100%; max-width:480px; font-size:15px; text-align:center; }
+    .flow br { display:initial; }
+    .star { width:130px; }
+    .star, .flow .off { position:relative; left:auto; top:auto; }
+    .flow .off { width:82px; height:auto; }
+    .wire, .curve { display:none; }
+    .flow > .step { display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .flow > .step::before, .flow > .step::after, .branch::before { content:''; width:1px; height:36px; background:#fff; opacity:.8; }
+    .branches { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; margin-top:12px; border-top:1px solid rgba(255,255,255,.8); }
+    .branch { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  }
+  @media (max-height:500px) and (orientation:landscape) {
+    #qr .stage { gap:12px; padding-block:0; bottom:8px; }
+    #qr .qr { width:max(170px, 100vh - 170px); }
+  }
+  .branches { display:contents; }
+  @media not all and (min-width:1000px) and (min-height:600px) and (min-aspect-ratio:6/5) { .branches { display:grid; } }
+
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="backdrop"><img src="assets/glitter.webp" alt=""></div>
+<header><span>2026 Fall | Design Prototyping</span><span>Final</span></header>
+
+<main>
+  <section class="screen" id="home" style="--x:0; --y:0" aria-label="Main">
+    <div class="stage">
+      <h1 class="abs title">Genie Lamp</h1>
+      <p class="abs lead">Just as you blow out birthday candles to make a wish,<br> this lamp holds a wish for your work to go smoothly.</p>
+      <div class="features">
+        <article class="feature" style="--cx:362">
+          <img src="assets/wish.png" alt="" style="--img-top:451; --img-w:167">
+          <h2>Wish</h2>
+          <p>The wishes you make<br> are recorded on the UI.</p>
+        </article>
+        <article class="feature" style="--cx:857">
+          <img src="assets/candle.png" alt="" style="--img-top:434; --img-w:123">
+          <h2>Candlelight</h2>
+          <p>The act of blowing out a candle<br> overlaps with blowing<br> onto a temperature and humidity sensor.</p>
+        </article>
+        <article class="feature" style="--cx:1359">
+          <img src="assets/ritual.png" alt="" style="--img-top:437; --img-w:202">
+          <h2>Ritual</h2>
+          <p>By revisiting these saved logs over time,<br> you can reflect on your daily routine<br> as a meaningful ritual.</p>
+        </article>
+      </div>
+    </div>
+    <a class="nav left" href="#qr"><i></i>QR</a>
+    <a class="nav right" href="#design-system"><i></i><span>Design<br>System</span></a>
+    <a class="nav down" href="#changes"><i></i>Changes</a>
+  </section>
+
+  <section class="screen" id="qr" style="--x:-1; --y:0" aria-label="QR For Mobile">
+    <div class="stage">
+      <h1 class="abs title">QR For Mobile</h1>
+      <a class="qr" href="http://172.30.1.24:8000"><img src="assets/qr.png" alt="QR code, http://172.30.1.24:8000"></a>
+    </div>
+    <a class="nav right" href="#"><i></i>Main</a>
+  </section>
+
+  <section class="screen" id="design-system" style="--x:1; --y:0" aria-label="Design System">
+    <div class="stage">
+      <h1 class="abs title">Design System</h1>
+      <div class="system">
+        <h3>Color</h3>
+        <ul class="colors">
+          <li><i style="--c:#690E2D"></i>Magenta<small>#690E2D</small></li>
+          <li><i style="--c:#4C1D5C"></i>Purple<small>#4C1D5C</small></li>
+          <li><i style="--c:#8677A8"></i>Pale Purple<small>#8677A8</small></li>
+          <li><i style="--c:#BF76AF"></i>Pale Magenta<small>#BF76AF</small></li>
+          <li><i style="--c:#C9D6E4"></i>Pale Blue<small>#C9D6E4</small></li>
+          <li><i style="--c:#FFF6AF"></i>Yellow<small>#FFF6AF</small></li>
+          <li><i style="--c:#161616"></i>Night<small>#161616</small></li>
+          <li><i style="--c:#02000E"></i>Midnight<small>#02000E</small></li>
+        </ul>
+        <div class="pair">
+          <div class="type">
+            <h3>Typography</h3>
+            <div><span style="font:300 max(28px, calc(44 * var(--u)))/1.27 var(--display)">Hi there,</span><small>Display, Cormorant Light 44</small></div>
+            <div><span style="font:400 max(20px, calc(28 * var(--u)))/1.29 var(--display)">Nov 2026</span><small>Title 1, Cormorant 28</small></div>
+            <div><span style="font-size:max(14px, calc(20 * var(--u)))">Late night</span><small>Title 2, Inter 20</small></div>
+            <div><span style="font-size:max(12px, calc(16 * var(--u)))">Tell me what’s distracting you…</span><small>Body 1, Inter 16</small></div>
+          </div>
+          <div>
+            <h3>Components</h3>
+            <div class="input"><span>Tell me what's distracting you...</span><span class="release">Release</span></div>
+            <small>Input Field</small>
+            <div class="controls">
+              <button type="button" class="toggle" role="switch" aria-checked="true" aria-label="Lamp"><i></i><span>On</span><span>Off</span></button>
+              <button type="button" class="toggle" role="switch" aria-checked="false" aria-label="Lamp"><i></i><span>On</span><span>Off</span></button>
+              <span class="release">Release</span>
+            </div>
+            <small>Toggle / Lamp, Button / Release</small>
+          </div>
+        </div>
+        <div class="assets">
+          <h3>Assets</h3>
+          <ul>
+            <li><img src="assets/asset-1.png" alt="" style="--w:123"><small>01</small></li>
+            <li><img src="assets/asset-2.png" alt="" style="--w:202"><small>02</small></li>
+            <li><img src="assets/asset-3.png" alt="" style="--w:167"><small>03</small></li>
+            <li><img src="assets/asset-4.png" alt="" style="--w:150"><small>04</small></li>
+            <li><img src="assets/asset-5.png" alt="" style="--w:201"><small>05</small></li>
+            <li><img src="assets/asset-6.png" alt="" style="--w:201"><small>06</small></li>
+            <li><img src="assets/asset-7.png" alt="" style="--w:201"><small>07</small></li>
+            <li><img src="assets/asset-8.png" alt="" style="--w:126"><small>08</small></li>
+            <li><img src="assets/asset-9.png" alt="" style="--w:137"><small>09</small></li>
+            <li><img src="assets/asset-10.png" alt="" style="--w:98"><small>10</small></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <a class="nav left" href="#"><i></i>Main</a>
+  </section>
+
+  <section class="screen" id="changes" style="--x:0; --y:1" aria-label="Changes">
+    <a class="nav up" href="#"><i></i>Main</a>
+    <div class="stage">
+      <h1 class="abs title">Changes</h1>
+      <p class="abs lead">Just as you blow out birthday candles to make a wish,<br> this lamp holds a wish for your work to go smoothly.</p>
+      <div class="flow" lang="ko">
+        <div class="star on" style="--cx:379; --cy:509"><img class="glow" src="assets/star-glow.png" alt=""><img class="core" src="assets/star-core.svg" alt=""></div>
+        <p class="abs" style="--cx:379; top:calc(642 * var(--u))">평상시 점등</p>
+        <div class="step"><p class="abs" style="--cx:642; top:calc(475 * var(--u))">심호흡, 날숨<br>+<br>소원 빌기</p></div>
+        <img class="off" src="assets/star-off.svg" alt="">
+        <p class="abs" style="--cx:898; top:calc(642 * var(--u))">잠깐 소등</p>
+        <div class="branches">
+          <div class="branch">
+            <p class="abs" style="--cx:1128; top:calc(503 * var(--u))">처리</p>
+            <div class="star on" style="--cx:1350; --cy:511"><img class="glow" src="assets/star-glow.png" alt=""><img class="core" src="assets/star-pink-core.svg" alt=""></div>
+            <p class="abs" style="--cx:1350; top:calc(614 * var(--u))">소원에 어울리는<br>컬러의 빛 점등</p>
+          </div>
+          <div class="branch">
+            <p class="abs" style="--cx:1128; top:calc(804 * var(--u))">처리</p>
+            <div class="star on" style="--cx:1351; --cy:818"><img class="glow" src="assets/star-glow.png" alt=""><img class="core" src="assets/star-core.svg" alt=""></div>
+            <p class="abs" style="--cx:1350; top:calc(931 * var(--u))">소원에 어울리는 운세와<br>심호흡 로그 기록</p>
+          </div>
+        </div>
+        <img class="wire" src="assets/line.svg" alt="" style="--left:469; --top:516">
+        <img class="wire" src="assets/line.svg" alt="" style="--left:735; --top:516">
+        <img class="wire" src="assets/line.svg" alt="" style="--left:996; --top:516">
+        <img class="wire" src="assets/line.svg" alt="" style="--left:1179; --top:516">
+        <img class="wire" src="assets/line.svg" alt="" style="--left:1179; --top:817">
+        <img class="curve" src="assets/curve.svg" alt="">
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const screens = [...document.querySelectorAll('.screen')];
+let current;
+const scroller = () => current.querySelector('.stage');
+
+function show() {
+  const next = screens.find(s => '#' + s.id === location.hash) ?? screens[0];
+  if (next === current) return;
+  current = next;
+  scroller().scrollTop = 0;
+  document.body.style.setProperty('--at-x', current.style.getPropertyValue('--x'));
+  document.body.style.setProperty('--at-y', current.style.getPropertyValue('--y'));
+  for (const s of screens) { s.classList.toggle('current', s === current); s.inert = s !== current; }
+}
+// 주소의 #이 화면을 정하므로 브라우저 뒤로 가기도 그대로 동작합니다.
+const go = id => { history.pushState(null, '', id ? `#${id}` : location.pathname + location.search); show(); };
+addEventListener('popstate', show);
+addEventListener('hashchange', show);
+document.addEventListener('click', e => {
+  const link = e.target.closest('a.nav');
+  if (link) { e.preventDefault(); go(link.getAttribute('href').slice(1)); }
+  const toggle = e.target.closest('.toggle');
+  if (toggle) toggle.setAttribute('aria-checked', toggle.getAttribute('aria-checked') !== 'true');
+});
+
+// 방향키와 밀기: 화면이 놓인 방향으로 이동합니다.
+const MAP = { home:{ left:'qr', right:'design-system', down:'changes' }, qr:{ right:'' }, 'design-system':{ left:'' }, changes:{ up:'' } };
+const move = dir => { const to = MAP[current.id][dir]; if (to !== undefined) go(to); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && current.id !== 'home') return go('');
+  const dir = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' }[e.key];
+  if (dir) move(dir);
+});
+let start = null;
+addEventListener('touchstart', e => {
+  start = e.touches.length === 1 ? { x:e.touches[0].clientX, y:e.touches[0].clientY, top:scroller().scrollTop, end:scroller().scrollHeight - scroller().clientHeight } : null;
+}, { passive:true });
+addEventListener('touchend', e => {
+  if (!start) return;
+  const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 'right' : 'left');
+  // 위아래는 스크롤이 끝에 닿은 상태에서 밀었을 때만 넘어갑니다.
+  else if (Math.abs(dy) > 90 && Math.abs(dy) > Math.abs(dx) * 1.5 && (dy < 0 ? start.top >= start.end - 2 : start.top <= 2)) move(dy < 0 ? 'down' : 'up');
+}, { passive:true });
+// 데스크톱 휠: Main에서 아래로, Changes에서 위로
+let wheelAt = 0;
+addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) < 30 || scroller().scrollHeight > scroller().clientHeight + 2 || performance.now() - wheelAt < 1000) return;
+  wheelAt = performance.now();
+  move(e.deltaY > 0 ? 'down' : 'up');
+}, { passive:true });
+
+show();
+// 첫 화면은 미끄러지지 않고 바로 보입니다.
+document.body.getAnimations?.({ subtree:true }).forEach(a => a instanceof CSSTransition && a.finish());
+</script>
+</body>
+</html>
