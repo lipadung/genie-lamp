@@ -677,8 +677,54 @@ again.addEventListener('click', () => {
 // ── 온습도 센서: USB 시리얼(9600bps)에서 "온도,습도" 한 줄씩 읽습니다. ──
 const sensorButton = document.getElementById('sensor');
 let reading = null, port = null, writer = null;
-function sendLed(command) {
+function writeLed(command) {
   writer?.write(new TextEncoder().encode(command + '\n')).catch(() => {});
+}
+function sendLed(command) {
+  if (!port) return relaySend('led', { id: screenId, active: performance.now() - touched < 1500, command });
+  if (performance.now() - touched < 1500) owner = null;          // 노트북을 만졌으면 노트북이 조명을 맡습니다.
+  if (!owner || performance.now() - ownerSeen > 6000) writeLed(command);
+}
+
+// ── 중계(Supabase Realtime): 센서를 꽂은 노트북이 값을 보내고, 휴대폰의 조명 명령을 받아 LED에 전달합니다. ──
+const SUPABASE_URL = 'https://ywanyfgvlxhycahzjodn.supabase.co';
+const SUPABASE_KEY = 'sb_publishable__o7K6ghwEeWLjTEu-x5nOw_q6YK0g6y';   // 웹페이지에 넣는 공개용 키
+const screenId = Math.random().toString(36).slice(2);
+let touched = -1e9;                       // 마지막으로 이 화면을 만진 시각
+let owner = null, ownerSeen = 0;          // (노트북) 조명을 맡은 휴대폰
+let relay = null;
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = performance.now(); }, true);
+function relaySend(event, payload) {
+  if (relay?.state === 'joined') relay.send({ type: 'broadcast', event, payload });
+}
+async function startRelay() {
+  const test = new URLSearchParams(location.search).get('relay');     // 시험용 별도 채널
+  if (!location.hostname.endsWith('.github.io') && test == null) return;
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    relay = createClient(SUPABASE_URL, SUPABASE_KEY).channel(test ? `genie-lamp-${test}` : 'genie-lamp')
+      .on('broadcast', { event: 'sensor' }, ({ payload: { t, h } }) => {
+        if (!port && Number.isFinite(t) && Number.isFinite(h)) onReading(t, h);
+      })
+      .on('broadcast', { event: 'led' }, ({ payload: { id, active, command } }) => {
+        if (!port || !/^([IO]\d{1,5}|H|X)$/.test(command)) return;
+        if (active) owner = id;
+        if (owner !== id) return;
+        ownerSeen = performance.now();
+        writeLed(command);
+      })
+      .subscribe();
+  } catch (err) {
+    console.warn('중계 연결 실패:', err.message);
+  }
+}
+startRelay();
+// 새 센서값(직접 읽은 값이나 중계받은 값)이 오면 화면과 조명을 맞춥니다.
+function onReading(t, h) {
+  reading = { t, h, at: performance.now() };
+  sensorStatus();
+  if (blowBase != null && reading.h - blowBase >= BLOW) { blowBase = null; blowOut(); }
+  if (!flickering) sendLed(lampCommand());
 }
 const fresh = () => reading && performance.now() - reading.at < 6000;
 function sensorStatus() {
@@ -705,11 +751,11 @@ async function readSensor(p) {
       text = lines.pop().slice(-200);
       for (const line of lines) {
         const m = line.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*$/);
-        if (m && +m[2] <= 100) reading = { t: +m[1], h: +m[2], at: performance.now() };
+        if (!m || +m[2] > 100) continue;
+        relaySend('sensor', { t: +m[1], h: +m[2] });
+        onReading(+m[1], +m[2]);
       }
       sensorStatus();
-      if (blowBase != null && reading && reading.h - blowBase >= BLOW) { blowBase = null; blowOut(); }
-      if (!flickering) sendLed(lampCommand());
     }
   } catch (err) {
     console.warn('센서 연결 실패:', err.message);
@@ -735,7 +781,7 @@ lamp.addEventListener('click', async e => {
   lamp.classList.toggle('on', lampOn);
   lamp.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
   sendLed(lampCommand());
-  if (!lampOn || port || !navigator.serial) return;
+  if (!lampOn || port || fresh() || !navigator.serial) return;   // 중계로 값을 받는 중이면 연결을 묻지 않습니다.
   const [known] = await navigator.serial.getPorts();   // 처음 켤 때 센서(아두이노)를 연결합니다.
   if (known) readSensor(known);
   else try { readSensor(await navigator.serial.requestPort()); } catch { /* 선택 취소 */ }
