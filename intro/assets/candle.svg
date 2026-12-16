@@ -10,14 +10,22 @@
         fill: url(#linear-gradient);
       }
     
-.flame { transform-origin:51px 91px; animation:flicker 2.6s ease-in-out infinite; }
-@keyframes flicker {
-  0%, 100% { transform:none; opacity:1; }
-  18% { transform:skewX(-4deg) scale(.95, 1.09); }
-  34% { transform:skewX(2deg) scale(1.04, .93); opacity:.86; }
-  52% { transform:skewX(-1deg) scale(.98, 1.05); opacity:1; }
-  71% { transform:skewX(4deg) scale(.94, 1.1); }
-  86% { transform:skewX(-2deg) scale(1.02, .97); opacity:.92; }
+.flame { transform-origin:51px 91px; animation:blow 5s linear infinite; }
+/* 일렁이다가 → 훅 하고 옆으로 쏠리며 꺼지고 → 잠시 뒤 다시 켜집니다. */
+@keyframes blow {
+  0%   { transform:none; opacity:1; }
+  10%  { transform:skewX(-4deg) scale(.95, 1.09); }
+  20%  { transform:skewX(2deg) scale(1.04, .93); }
+  30%  { transform:skewX(-1deg) scale(.98, 1.05); }
+  40%  { transform:skewX(4deg) scale(.94, 1.1); }
+  50%  { transform:none; opacity:1; animation-timing-function:ease-in; }
+  55%  { transform:skewX(32deg) scale(.95, .85); opacity:1; animation-timing-function:ease-out; }
+  60%  { transform:skewX(48deg) scale(.45, .35); opacity:.5; }
+  63%  { transform:skewX(55deg) scale(0); opacity:0; }
+  82%  { transform:scale(0); opacity:0; animation-timing-function:ease-out; }
+  90%  { transform:scale(.7, .8); opacity:1; }
+  95%  { transform:scale(1.04, 1.08); }
+  100% { transform:none; opacity:1; }
 }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
 </style>
