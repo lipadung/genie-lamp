@@ -5,7 +5,7 @@
 
 화면(prototype/index.html)은 고치지 않고, 내보낼 때 Web Serial을 흉내 내는 코드를 끼워 넣습니다.
 """
-import argparse, glob, json, os, queue, re, select, socket, termios, threading, time
+import argparse, glob, gzip, json, os, queue, re, select, socket, subprocess, termios, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -19,6 +19,7 @@ SHIM = '''<script>
 (() => {
   const id = Math.random().toString(36).slice(2);
   let touched = -1e9;                          // 마지막으로 이 화면을 만진 시각
+  let sent = 0;                                // 명령 순번
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = performance.now(); }, true);
   const port = {
     async open() {
@@ -28,7 +29,8 @@ SHIM = '''<script>
       } });
       this.writable = new WritableStream({ write(chunk) {
         const active = performance.now() - touched < 1500 ? 1 : 0;
-        return fetch(`/led?id=${id}&active=${active}`, { method: 'POST', body: decoder.decode(chunk) }).catch(() => {});
+        // 응답을 기다리지 않습니다. 인터넷(터널)을 거치면 왕복이 길어 촛불 효과가 늘어집니다.
+        fetch(`/led?id=${id}&active=${active}&n=${++sent}`, { method: 'POST', body: decoder.decode(chunk) }).catch(() => {});
       } });
     },
   };
@@ -37,9 +39,25 @@ SHIM = '''<script>
 </script>
 '''
 
+# 터널로 접속하면 이미지를 터널 대신 GitHub Pages에서 받게 합니다. (무료 터널은 느립니다.)
+PUBLIC = 'https://lipadung.github.io/genie-lamp/src/'
+SIZES = [(123, 234), (202, 227), (167, 199), (150, 150), (201, 330), (201, 201), (201, 265), (126, 143), (137, 459), (98, 330)]
+IMAGES = {'__BIGGLOW__': 'd110111e911e4b65.png', '__BIGSTAR__': '6b994410d4a0113e.svg', '__STARGLOW__': '9fcce9de75ffe86b.png',
+          '__STAR__': '7bf02b2d09bc27f6.svg', '__GLITTER__': 'glitter.webp', '__MOON__': '1f65fefdb1e97725.svg'}
+
+
+def light_page():
+    page = (PAGE.parent.parent / 'src' / 'template.html').read_text(encoding='utf-8')
+    for mark, file in IMAGES.items():
+        page = page.replace(mark, f'{PUBLIC}chat_assets/{file}')
+    assets = [[f'{PUBLIC}hi/{i}.png', w, h] for i, (w, h) in enumerate(SIZES, 1)]
+    return page.replace('__ASSETS__', json.dumps(assets))
+
+
 lock = threading.Lock()
 clients = {}          # id → 센서값을 기다리는 큐
 owner = None          # 조명을 조작 중인 화면 (마지막으로 만진 화면)
+latest = {}           # id → 마지막으로 전달한 명령 순번
 serial_fd = None
 
 
@@ -107,7 +125,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def reply(self, status, body=b'', kind='text/plain'):
+        packed = len(body) > 1024 and 'gzip' in self.headers.get('Accept-Encoding', '')
+        if packed:
+            body = gzip.compress(body)
         self.send_response(status)
+        if packed:
+            self.send_header('Content-Encoding', 'gzip')
         self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
@@ -117,7 +140,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == '/':
-            page = PAGE.read_text(encoding='utf-8').replace('<script', SHIM + '<script', 1)
+            tunneled = '.lhr.life' in self.headers.get('Host', '')
+            page = light_page() if tunneled else PAGE.read_text(encoding='utf-8')
+            page = page.replace('<script', SHIM + '<script', 1)
             return self.reply(200, page.encode(), 'text/html; charset=utf-8')
         if url.path != '/events':
             return self.reply(404)
@@ -151,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404)
         query = parse_qs(url.query)
         client = query.get('id', [''])[0]
-        length = min(int(self.headers.get('Content-Length') or 0), 64)
+        length = self.headers.get('Content-Length', '')
+        length = min(int(length), 64) if length.isdigit() else 0     # 음수·이상한 값은 읽지 않습니다.
         command = self.rfile.read(length).decode('ascii', 'ignore').strip()
         if not COMMAND.match(command):
             return self.reply(400)
@@ -159,7 +185,11 @@ class Handler(BaseHTTPRequestHandler):
             # 여러 화면이 열려 있으면 마지막으로 만진 화면의 명령만 따릅니다.
             if query.get('active') == ['1'] or owner not in clients:
                 owner = client
-            if owner == client and serial_fd is not None:
+            number = query.get('n', ['0'])[0]
+            number = int(number) if number.isdigit() else 0
+            late = number <= latest.get(client, 0)          # 늦게 도착한 옛 명령은 버립니다.
+            latest[client] = max(number, latest.get(client, 0))
+            if owner == client and not late and serial_fd is not None:
                 try:
                     os.write(serial_fd, (command + '\n').encode())
                 except OSError:
@@ -167,11 +197,30 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(204)
 
 
+class Server(ThreadingHTTPServer):
+    """IPv4와 IPv6를 함께 받습니다. IPv6만 쓰는 핫스팟에서도 접속할 수 있어야 합니다."""
+    address_family = socket.AF_INET6
+    daemon_threads = True
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+def local_name():                                  # 네트워크가 바뀌어도 그대로인 주소
+    try:
+        name = subprocess.run(['scutil', '--get', 'LocalHostName'], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return None
+    return f'{name.lower()}.local' if name else None
+
+
 def lan_address():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(('10.255.255.255', 1))      # 실제로 보내지 않고, 사용할 네트워크 주소만 알아냅니다.
-            return s.getsockname()[0]
+            address = s.getsockname()[0]
+            return None if address.startswith('192.0.0.') else address   # IPv6 전용망의 가짜 IPv4
         except OSError:
             return None
 
@@ -183,13 +232,15 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     try:
-        server = ThreadingHTTPServer(('0.0.0.0', args.http), Handler)
+        server = Server(('::', args.http), Handler)
     except OSError:
         raise SystemExit(f'{args.http}번 포트를 이미 사용 중입니다. 실행 중인 중계 서버를 끄거나 --http 8001 처럼 바꿔 주세요.')
-    server.daemon_threads = True
-    address = lan_address()
+    name, address = local_name(), lan_address()
     print('Genie Lamp 중계 서버 (끄려면 Control + C)')
-    print(f'  휴대폰: http://{address}:{args.http}' if address else '  Wi-Fi에 연결되어 있지 않습니다.')
+    if name:
+        print(f'  휴대폰: http://{name}:{args.http}')
+    if address:
+        print(f'  휴대폰(이름이 안 될 때): http://{address}:{args.http}')
     print(f'  이 노트북: http://localhost:{args.http}', flush=True)
     threading.Thread(target=serial_loop, args=(args.serial,), daemon=True).start()
     try:

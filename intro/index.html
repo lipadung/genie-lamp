@@ -55,12 +55,8 @@
   /* ── Main ── */
   .feature { position:absolute; left:calc((var(--cx) - 230) * var(--u)); top:0; width:calc(460 * var(--u)); text-align:center; }
   .feature img { position:absolute; left:50%; translate:-50% 0; top:calc(var(--img-top) * var(--u)); width:calc(var(--img-w) * var(--u)); }
-  .feature h2 { position:absolute; width:100%; top:calc(668 * var(--u)); color:rgba(255,255,255,.9); font:300 max(22px, calc(36 * var(--u)))/1.5 var(--display); letter-spacing:-.015em; }
-  .feature p { position:absolute; width:100%; top:calc(754 * var(--u)); font-size:max(12px, calc(20 * var(--u))); line-height:1.4; }
-  .feature img { animation:float 6s ease-in-out infinite; }
-  .feature:nth-of-type(2) img { animation-delay:-2s; }
-  .feature:nth-of-type(3) img { animation-delay:-4s; }
-  @keyframes float { 50% { transform:translateY(calc(-10 * var(--u))); } }
+  .feature h2 { position:absolute; width:100%; top:calc(668 * var(--u)); color:rgba(255,255,255,.9); font:300 max(22px, calc(36 * var(--u)))/1 var(--display); letter-spacing:-.015em; }
+  .feature p { position:absolute; width:100%; top:calc(668 * var(--u) + max(22px, 36 * var(--u)) + 30 * var(--u)); font-size:max(12px, calc(20 * var(--u))); line-height:1.4; }
 
   /* ── QR ── */
   .qr { position:absolute; left:calc(690 * var(--u)); top:calc(448 * var(--u)); width:calc(347 * var(--u)); aspect-ratio:1; background:#fff; min-width:200px; }
@@ -139,8 +135,8 @@
 
     .features { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:40px 24px; width:100%; max-width:900px; }
     .feature { width:auto; display:flex; flex-direction:column; align-items:center; gap:8px; }
-    .feature img { height:120px; width:auto; }
-    .feature h2 { width:auto; font-size:30px; }
+    .feature img { height:170px; width:auto; margin-block:-16px; }
+    .feature h2 { width:auto; font-size:30px; line-height:1.5; }
     .feature p { width:auto; max-width:24em; font-size:14px; text-wrap:balance; }
 
     .qr { width:min(347px, 72vw, max(180px, 100vh - 250px)); min-width:0; margin:auto 0; }
@@ -199,19 +195,19 @@
       <p class="abs lead">Just as you blow out birthday candles to make a wish,<br> this lamp holds a wish for your work to go smoothly.</p>
       <div class="features">
         <article class="feature" style="--cx:362">
-          <img src="assets/wish.png" alt="" style="--img-top:451; --img-w:167">
+          <img src="assets/wish.svg" alt="" style="--img-top:422; --img-w:247">
           <h2>Wish</h2>
-          <p>The wishes you make<br> are recorded on the UI.</p>
+          <p>Your wishes are recorded.</p>
         </article>
         <article class="feature" style="--cx:857">
-          <img src="assets/candle.png" alt="" style="--img-top:434; --img-w:123">
+          <img src="assets/candle.svg" alt="" style="--img-top:401; --img-w:171">
           <h2>Candlelight</h2>
-          <p>The act of blowing out a candle<br> overlaps with blowing<br> onto a temperature and humidity sensor.</p>
+          <p>Blow out a candle,<br> blow onto the sensor.</p>
         </article>
         <article class="feature" style="--cx:1359">
-          <img src="assets/ritual.png" alt="" style="--img-top:437; --img-w:202">
+          <img src="assets/ritual.svg" alt="" style="--img-top:411; --img-w:273">
           <h2>Ritual</h2>
-          <p>By revisiting these saved logs over time,<br> you can reflect on your daily routine<br> as a meaningful ritual.</p>
+          <p>Revisit your logs<br> as a daily ritual.</p>
         </article>
       </div>
     </div>
